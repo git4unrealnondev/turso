@@ -35,7 +35,7 @@ use std::sync::{Arc, Mutex};
 
 use turso_core::{
     io::FileSyncType, Buffer, Clock, Completion, ConnectOpts, Connection, Database, File,
-    MonotonicInstant, OpenFlags, PlatformIO, SessionRole, WallClockInstant, IO,
+    OpenFlags, PlatformIO, SessionRole, IO,
 };
 use turso_sqlite::SqliteDialect;
 
@@ -228,14 +228,8 @@ impl UnreliableIo {
     }
 }
 
-impl Clock for UnreliableIo {
-    fn current_time_monotonic(&self) -> MonotonicInstant {
-        self.inner.current_time_monotonic()
-    }
-    fn current_time_wall_clock(&self) -> WallClockInstant {
-        self.inner.current_time_wall_clock()
-    }
-}
+#[turso_macros::delegate(to = *self.inner)]
+impl Clock for UnreliableIo {}
 
 impl IO for UnreliableIo {
     fn open_file(
