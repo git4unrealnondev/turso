@@ -1310,6 +1310,16 @@ pub fn op_open_read(
 
     invalidate_deferred_seeks_for_cursor(state, *cursor_id);
 
+    // A subquery that runs once for each row of the outer query opens its
+    // cursors again each time. As op_open_write does, the cursor that is
+    // still open on the same b-tree is used again: every OpenRead is followed
+    // by a Rewind, Last or seek that positions the cursor, so its old position
+    // is never read.
+    if open_read_can_reuse_cursor(program, state, *cursor_id, *root_page, *db) {
+        state.pc += 1;
+        return Ok(InsnFunctionStepResult::Step);
+    }
+
     let pager = pager_for_db(connection, pager, *db)?;
     let mv_store = mv_store_for_db(connection, state, *db);
     state.cursor_databases[*cursor_id] = Some(*db);
@@ -1492,6 +1502,33 @@ pub fn op_open_read(
     }
     state.pc += 1;
     Ok(InsnFunctionStepResult::Step)
+}
+
+/// Whether the cursor in slot `cursor_id` is a b-tree cursor that is still
+/// open on `root_page` of database `db`, so that an OpenRead of this b-tree
+/// can use it again. The schema table is not reused: a new cursor on it reads
+/// whether the database is initialized, and a statement can initialize it.
+fn open_read_can_reuse_cursor(
+    program: &Program,
+    state: &ProgramState,
+    cursor_id: crate::vdbe::CursorID,
+    root_page: i64,
+    db: usize,
+) -> bool {
+    if root_page == 1 || state.cursor_databases[cursor_id] != Some(db) {
+        return false;
+    }
+    if !matches!(
+        program.cursor_ref[cursor_id].1,
+        CursorType::BTreeTable(_) | CursorType::BTreeIndex(_)
+    ) {
+        return false;
+    }
+    match &state.cursors[cursor_id] {
+        Some(Cursor::BTree(cursor, ..)) => cursor.root_page() == root_page,
+        Some(Cursor::Dyn(cursor, ..)) => cursor.root_page() == root_page,
+        _ => false,
+    }
 }
 
 pub fn op_vopen(
