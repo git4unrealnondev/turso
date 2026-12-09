@@ -454,6 +454,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The visibility step compares the pull request with its base, the
+          # first parent of the merge commit.
+          fetch-depth: 2
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
@@ -477,6 +481,21 @@ jobs:
           npm install --global @ast-grep/cli@0.51.3
           scripts/lint/gen-funnel-rules.sh --check
           scripts/lint/run.sh
+      - name: Visibility of changed items
+        # Only a pull request has a base to compare with.
+        if: github.event_name == 'pull_request'
+        run: |
+          scripts/lint/visibility.sh --base HEAD^1
+      - name: Visibility tool
+        # tools/visibility is not in the workspace, so the steps above do not
+        # check it. The step above installed rustc-dev.
+        if: github.event_name == 'pull_request'
+        run: |
+          target_dir="$(scripts/cargo-target-dir)"
+          manifest=tools/visibility/Cargo.toml
+          cargo fmt --check --manifest-path "$manifest"
+          RUSTC_BOOTSTRAP=1 cargo clippy --locked --manifest-path "$manifest" --target-dir "$target_dir" --all-targets -- --deny=warnings
+          RUSTC_BOOTSTRAP=1 cargo test --locked --manifest-path "$manifest" --target-dir "$target_dir"
 
   simulator:
     runs-on: blacksmith-4vcpu-ubuntu-2404
