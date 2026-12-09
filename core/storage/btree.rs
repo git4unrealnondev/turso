@@ -48,8 +48,8 @@ use crate::{
     numeric::Numeric,
     return_corrupt, return_if_io,
     types::{
-        compare_immutable_iter, AsValueRef, IOResult, ImmutableRecord, ImmutableRecordRef, SeekKey,
-        SeekOp, Value, ValueRef,
+        compare_immutable_iter, AsValueRef, IOResult, ImmutableRecord, ImmutableRecordRef,
+        InlineValues, SeekKey, SeekOp, Value, ValueRef,
     },
     LimboError, Result,
 };
@@ -2300,7 +2300,8 @@ impl BTreeCursor {
         index_key: &ImmutableRecordRef<'_>,
         cmp: SeekOp,
     ) -> IOResultOr<()> {
-        let key_values = index_key.get_values_inline()?;
+        let mut key_values = InlineValues::new();
+        index_key.get_values_inline(&mut key_values)?;
         let record_comparer = {
             let index_info = self
                 .index_info
@@ -2891,7 +2892,8 @@ impl BTreeCursor {
         key: &ImmutableRecordRef<'_>,
         seek_op: SeekOp,
     ) -> IOResultOr<SeekResult> {
-        let key_values = key.get_values_inline()?;
+        let mut key_values = InlineValues::new();
+        key.get_values_inline(&mut key_values)?;
         let record_comparer = {
             let index_info = self
                 .index_info
