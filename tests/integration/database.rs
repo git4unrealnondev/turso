@@ -1029,11 +1029,25 @@ fn test_do_open_skips_registry() {
 fn test_errors_on_zero_divisor_dialect() {
     use crate::common::TempDatabase;
     use std::sync::Arc;
+    use turso_core::ast::Privilege;
+    use turso_core::schema::Schema;
+    use turso_core::security::roles::RoleId;
+    use turso_core::NamespaceId;
     use turso_core::{Dialect, LimboError};
     use turso_sqlite::SqliteDialect;
 
     struct DivisionRaisesErrorDialect;
     impl Dialect for DivisionRaisesErrorDialect {
+        fn role_has_namespace_privilege(
+            &self,
+            _schema: &Schema,
+            _namespace: NamespaceId,
+            _role: RoleId,
+            _privilege: Privilege,
+        ) -> bool {
+            true
+        }
+
         fn fires_triggers_in_name_order(&self) -> bool {
             false
         }

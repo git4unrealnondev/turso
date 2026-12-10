@@ -9899,6 +9899,7 @@ impl Index {
 mod tests {
     use super::*;
     use crate::dialect::cannot_parse::DialectThatCannotParse;
+    use crate::security::roles::RoleId;
 
     #[derive(Debug)]
     struct EncodedWithoutOrder;
@@ -10078,6 +10079,16 @@ mod tests {
     }
 
     impl crate::dialect::Dialect for StoredViewsDialect {
+        fn role_has_namespace_privilege(
+            &self,
+            _schema: &Schema,
+            _namespace: NamespaceId,
+            _role: RoleId,
+            _privilege: ast::Privilege,
+        ) -> bool {
+            true
+        }
+
         fn fires_triggers_in_name_order(&self) -> bool {
             false
         }

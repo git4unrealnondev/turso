@@ -1,4 +1,5 @@
 use crate::functions::validate_pg_input;
+use crate::namespace_acl::{self, check_schema_usage};
 use crate::namespaces::namespace_oid;
 use crate::pg_type::{
     built_in_array_element, built_in_type, type_modifier_input, BuiltInType,
@@ -675,6 +676,16 @@ impl Dialect for PostgresDialect {
         crate::classes::role_has_privilege(schema, namespace, name, role, privilege)
     }
 
+    fn role_has_namespace_privilege(
+        &self,
+        schema: &Schema,
+        namespace: NamespaceId,
+        role: RoleId,
+        privilege: ast::Privilege,
+    ) -> bool {
+        namespace_acl::role_has_namespace_privilege(schema, namespace, role, privilege)
+    }
+
     fn table_rls_enabled(&self, schema: &Schema, namespace: NamespaceId, name: &str) -> bool {
         crate::classes::table_rls_enabled(schema, namespace, name)
     }
@@ -1245,6 +1256,9 @@ pub(crate) fn regclass_oid(
     schema: Option<&str>,
     name: &str,
 ) -> Result<i64> {
+    if let Some(schema) = schema {
+        check_schema_usage(conn, schema)?;
+    }
     if schema.is_none_or(|schema| schema == "pg_catalog") {
         let listed = conn.with_schema(MAIN_DB_ID, |schema| {
             crate::classes::class_catalog(schema)?

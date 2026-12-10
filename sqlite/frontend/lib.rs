@@ -9,7 +9,10 @@ mod typing;
 
 use std::sync::Arc;
 use turso_core::dialect::{CastSource, TypeRef};
+use turso_core::schema::Schema;
 use turso_core::schema::{ForeignKeyTargetProblem, TypeDef};
+use turso_core::security::roles::RoleId;
+use turso_core::NamespaceId;
 use turso_core::{ast, Dialect, DialectChecks, DialectTyping, Result};
 use turso_parser::parser::Parser;
 
@@ -23,6 +26,17 @@ pub struct SqliteDialect;
 impl Dialect for SqliteDialect {
     fn fires_triggers_in_name_order(&self) -> bool {
         false
+    }
+
+    fn role_has_namespace_privilege(
+        &self,
+        _schema: &Schema,
+        _namespace: NamespaceId,
+        _role: RoleId,
+        _privilege: ast::Privilege,
+    ) -> bool {
+        // SQLite has no namespaces that a role could be kept out of.
+        true
     }
 
     fn trigger_assign_function(&self) -> Option<&'static str> {

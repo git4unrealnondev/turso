@@ -6,8 +6,11 @@
 
 use crate::ast;
 use crate::dialect::{CastSource, Dialect, DialectChecks, DialectTyping, TypeRef};
+use crate::schema::Schema;
 use crate::schema::{ForeignKeyTargetProblem, TypeDef};
+use crate::security::roles::RoleId;
 use crate::sync::Arc;
+use crate::NamespaceId;
 use crate::{LimboError, Result};
 
 pub(crate) struct DialectThatCannotParse;
@@ -15,6 +18,16 @@ pub(crate) struct DialectThatCannotParse;
 impl Dialect for DialectThatCannotParse {
     fn fires_triggers_in_name_order(&self) -> bool {
         false
+    }
+
+    fn role_has_namespace_privilege(
+        &self,
+        _schema: &Schema,
+        _namespace: NamespaceId,
+        _role: RoleId,
+        _privilege: ast::Privilege,
+    ) -> bool {
+        true
     }
 
     fn trigger_assign_function(&self) -> Option<&'static str> {

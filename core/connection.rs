@@ -16,6 +16,7 @@ use crate::sync::{
     },
     Arc, Mutex, RwLock,
 };
+use crate::translate::catalog::role_may_use_namespace;
 use crate::types::IOResult;
 #[cfg(all(feature = "fs", feature = "conn_raw_api"))]
 use crate::types::{WalFrameInfo, WalState};
@@ -3610,10 +3611,23 @@ impl Connection {
 
     /// The namespaces that a name without a namespace is looked up in, in
     /// order. The first one is where CREATE puts an object whose name has
-    /// no namespace.
+    /// no namespace. As for a statement, a namespace of the main database
+    /// that the current role has no USAGE on is left out.
     pub fn search_order(&self) -> Vec<Qualifier> {
-        self.current_qualifiers()
-            .search_order(self.search_path.read().as_deref())
+        let mut order = self
+            .current_qualifiers()
+            .search_order(self.search_path.read().as_deref());
+        let role = self.current_role();
+        let dialect = self.db.dialect();
+        self.with_schema(MAIN_DB_ID, |schema| {
+            if dialect.role_is_superuser(schema, role) {
+                return;
+            }
+            order.retain(|namespace| {
+                role_may_use_namespace(&*dialect, schema, namespace.target, role)
+            });
+        });
+        order
     }
 
     pub fn session_role(&self) -> RoleId {

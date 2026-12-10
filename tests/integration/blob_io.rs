@@ -876,6 +876,16 @@ fn blob_boundary_read_write_sweep() {
 struct SecretTableDialect;
 
 impl Dialect for SecretTableDialect {
+    fn role_has_namespace_privilege(
+        &self,
+        _schema: &Schema,
+        _namespace: NamespaceId,
+        _role: RoleId,
+        _privilege: Privilege,
+    ) -> bool {
+        true
+    }
+
     fn fires_triggers_in_name_order(&self) -> bool {
         false
     }

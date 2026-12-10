@@ -2,6 +2,7 @@ use std::sync::Arc;
 use turso_core::ast::Cmd;
 use turso_core::ast::CreateTableBody;
 use turso_core::ast::Expr;
+use turso_core::ast::Privilege;
 use turso_core::ast::QualifiedName;
 use turso_core::ast::Stmt;
 use turso_core::dialect::*;
@@ -11,6 +12,8 @@ use turso_core::native_ext::VirtualTable;
 use turso_core::native_ext::VirtualTableCursor;
 use turso_core::native_ext::VirtualTableModule;
 use turso_core::schema::BTreeTable;
+use turso_core::schema::Schema;
+use turso_core::security::roles::RoleId;
 use turso_core::security::roles::SessionRole;
 use turso_core::storage::database::DatabaseFile;
 use turso_core::sync::atomic::AtomicUsize;
@@ -30,6 +33,7 @@ use turso_core::Func;
 use turso_core::IOResult;
 use turso_core::LimboError;
 use turso_core::MemoryIO;
+use turso_core::NamespaceId;
 use turso_core::Numeric;
 use turso_core::OpenFlags;
 use turso_core::OpenOptions;
@@ -108,6 +112,16 @@ impl turso_core::native_ext::ScalarCall for TestMax {
 }
 
 impl Dialect for TestDialect {
+    fn role_has_namespace_privilege(
+        &self,
+        _schema: &Schema,
+        _namespace: NamespaceId,
+        _role: RoleId,
+        _privilege: Privilege,
+    ) -> bool {
+        true
+    }
+
     fn fires_triggers_in_name_order(&self) -> bool {
         false
     }
@@ -480,6 +494,16 @@ impl StrictTestDialect {
 }
 
 impl Dialect for StrictTestDialect {
+    fn role_has_namespace_privilege(
+        &self,
+        _schema: &Schema,
+        _namespace: NamespaceId,
+        _role: RoleId,
+        _privilege: Privilege,
+    ) -> bool {
+        true
+    }
+
     fn fires_triggers_in_name_order(&self) -> bool {
         false
     }
@@ -912,6 +936,16 @@ fn create_table_stores_dialect_formatted_sql() {
 struct NoFunctionsDialect;
 
 impl Dialect for NoFunctionsDialect {
+    fn role_has_namespace_privilege(
+        &self,
+        _schema: &Schema,
+        _namespace: NamespaceId,
+        _role: RoleId,
+        _privilege: Privilege,
+    ) -> bool {
+        true
+    }
+
     fn fires_triggers_in_name_order(&self) -> bool {
         false
     }
@@ -1023,6 +1057,16 @@ impl Dialect for NoFunctionsDialect {
 struct ShoutingUpperDialect;
 
 impl Dialect for ShoutingUpperDialect {
+    fn role_has_namespace_privilege(
+        &self,
+        _schema: &Schema,
+        _namespace: NamespaceId,
+        _role: RoleId,
+        _privilege: Privilege,
+    ) -> bool {
+        true
+    }
+
     fn fires_triggers_in_name_order(&self) -> bool {
         false
     }
@@ -1168,6 +1212,16 @@ fn dialect_owns_builtin_scalar_function_behavior() {
 struct NoMinusForTextDialect;
 
 impl Dialect for NoMinusForTextDialect {
+    fn role_has_namespace_privilege(
+        &self,
+        _schema: &Schema,
+        _namespace: NamespaceId,
+        _role: RoleId,
+        _privilege: Privilege,
+    ) -> bool {
+        true
+    }
+
     fn fires_triggers_in_name_order(&self) -> bool {
         false
     }
@@ -2435,6 +2489,16 @@ fn schema_of_a_dialect_that_adds_to_the_builder_keeps_its_namespace_support() {
 struct NamespacesAndOwnBuilderDialect;
 
 impl Dialect for NamespacesAndOwnBuilderDialect {
+    fn role_has_namespace_privilege(
+        &self,
+        _schema: &Schema,
+        _namespace: NamespaceId,
+        _role: RoleId,
+        _privilege: Privilege,
+    ) -> bool {
+        true
+    }
+
     fn fires_triggers_in_name_order(&self) -> bool {
         false
     }
@@ -2660,6 +2724,16 @@ struct DialectWithCatalog<C> {
 }
 
 impl<C: turso_core::Catalog + 'static> Dialect for DialectWithCatalog<C> {
+    fn role_has_namespace_privilege(
+        &self,
+        _schema: &Schema,
+        _namespace: NamespaceId,
+        _role: RoleId,
+        _privilege: Privilege,
+    ) -> bool {
+        true
+    }
+
     fn fires_triggers_in_name_order(&self) -> bool {
         false
     }
@@ -3183,6 +3257,16 @@ fn the_catalog_gets_a_new_schema_and_a_dropped_schema() {
 struct DialectThatKeepsNan;
 
 impl Dialect for DialectThatKeepsNan {
+    fn role_has_namespace_privilege(
+        &self,
+        _schema: &Schema,
+        _namespace: NamespaceId,
+        _role: RoleId,
+        _privilege: Privilege,
+    ) -> bool {
+        true
+    }
+
     fn fires_triggers_in_name_order(&self) -> bool {
         false
     }
@@ -3413,6 +3497,16 @@ impl Type for Labelled {
 struct LabelledDialect(TypeOrdering);
 
 impl Dialect for LabelledDialect {
+    fn role_has_namespace_privilege(
+        &self,
+        _schema: &Schema,
+        _namespace: NamespaceId,
+        _role: RoleId,
+        _privilege: Privilege,
+    ) -> bool {
+        true
+    }
+
     fn fires_triggers_in_name_order(&self) -> bool {
         false
     }

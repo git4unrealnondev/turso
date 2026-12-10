@@ -1,6 +1,6 @@
 use super::*;
 use crate::dialect::CastDecision;
-use crate::translate::catalog::AggregateClauses;
+use crate::translate::catalog::{AggregateClauses, WrittenCall};
 use crate::types::StrictType;
 
 /// Reason why [translate_expr_no_constant_opt()] was called.
@@ -1299,6 +1299,7 @@ fn translate_function_call_expr(
         args,
         AggregateClauses::new(distinctness, order_by, within_group, filter_over),
         program.depth_of_compiled_expr(),
+        WrittenCall::InDefinition,
     )? {
         return translate_expr(
             program,

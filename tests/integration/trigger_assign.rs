@@ -5,10 +5,14 @@
 
 use crate::common::{limbo_exec_rows, TempDatabase};
 use std::sync::Arc;
+use turso_core::ast::Privilege;
 use turso_core::ast::{Cmd, ColumnDefinition, CreateTableBody, QualifiedName, Stmt, TypeParam};
 use turso_core::dialect::Dialect;
+use turso_core::schema::Schema;
 use turso_core::schema::{BTreeTable, SchemaBuilder};
+use turso_core::security::roles::RoleId;
 use turso_core::types::{Conversion, Order, Type};
+use turso_core::NamespaceId;
 use turso_core::{Connection, DialectChecks, DialectTyping, Func, Result, Value};
 use turso_sqlite::SqliteDialect;
 
@@ -20,6 +24,16 @@ struct AssignDialect {
 }
 
 impl Dialect for AssignDialect {
+    fn role_has_namespace_privilege(
+        &self,
+        _schema: &Schema,
+        _namespace: NamespaceId,
+        _role: RoleId,
+        _privilege: Privilege,
+    ) -> bool {
+        true
+    }
+
     fn fires_triggers_in_name_order(&self) -> bool {
         false
     }
