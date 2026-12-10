@@ -49,6 +49,7 @@ use crate::catalog_writer::{CatalogWriter, Duplicates, RowRegs};
 use crate::descriptions::{emit_delete_comments, Dropped};
 use crate::error::{not_supported, sqlstate_error, sqlstate_error_with_hint};
 use crate::function_catalog;
+use crate::namespace_acl::emit_grant_schemas;
 use crate::oids::emit_allocate_oid;
 pub(crate) use crate::oids::FIRST_NORMAL_OBJECT_ID;
 use crate::policies::{self, TablePolicies};
@@ -1155,6 +1156,18 @@ impl Catalog for PostgresCatalog {
                 roles,
                 grantees,
             ),
+            AccessStatement::GrantSchemas {
+                revoke,
+                schemas,
+                privileges,
+                grantees,
+            } => {
+                let grantees = grantees
+                    .iter()
+                    .map(|grantee| resolve_grantee(ctx.schema, ctx.connection, grantee))
+                    .collect::<turso_core::Result<Vec<_>>>()?;
+                emit_grant_schemas(program, ctx, *revoke, schemas, privileges, &grantees)
+            }
             // The owner column of a sequence is in the sequence's class row.
             AccessStatement::ChangeOwner {
                 owner: NewOwner::Column(_),
@@ -1996,8 +2009,9 @@ pub(crate) fn translate_access_statement(
         }
         AccessStatement::CreateRole { .. }
         | AccessStatement::DropRole { .. }
-        | AccessStatement::GrantRole { .. } => {
-            unreachable!("statements about roles do not change a class row")
+        | AccessStatement::GrantRole { .. }
+        | AccessStatement::GrantSchemas { .. } => {
+            unreachable!("statements about roles and schemas do not change a class row")
         }
     }
     Ok(())

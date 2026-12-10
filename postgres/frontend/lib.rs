@@ -19,6 +19,7 @@ mod function_choice;
 mod function_resolution;
 mod functions;
 mod identifiers;
+mod namespace_acl;
 mod namespaces;
 mod oids;
 mod open;
