@@ -866,7 +866,7 @@ fn inline_call(expr: &mut Expr, scope: &BindScope<'_>, resolver: &Resolver<'_>) 
 /// caller does not check one. The text may not be the stored name of a
 /// sequence either, unless a DEFAULT of the statement wrote it: PostgreSQL
 /// has no such name, and it would get past the check of USAGE.
-fn check_sequence_namespace_usage(expr: &Expr, resolver: &Resolver<'_>) -> Result<()> {
+pub(crate) fn check_sequence_namespace_usage(expr: &Expr, resolver: &Resolver<'_>) -> Result<()> {
     let Expr::FunctionCall { name, args, .. } = expr else {
         return Ok(());
     };

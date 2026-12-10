@@ -316,6 +316,9 @@ pub(crate) fn create_statement(
                 None,
             ));
         }
+        // As in PostgreSQL's ProcedureCreate, only an owner may replace the
+        // function, and that comes before the checks of the new definition.
+        check_owner(conn, &schema, existing)?;
         if existing_definition.return_type != definition.return_type {
             return Err(crate::error::sqlstate_error_with_hint(
                 SQLSTATE_INVALID_FUNCTION_DEFINITION,

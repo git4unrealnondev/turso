@@ -9,7 +9,7 @@ use crate::catalog::{self, PostgresDialect, TypingMode};
 use crate::error::{
     in_failed_sql_transaction_error, not_supported, sql_parse_error, sqlstate_error,
 };
-use crate::namespace_acl::has_schema_usage;
+use crate::namespace_acl::{check_schema_privilege, check_schema_usage, has_schema_usage};
 use crate::pg_type::{regtype_oid_of_text, type_exists, type_has_array, RegClassInput};
 use crate::roles::connection_roles;
 use crate::settings::{
@@ -1804,8 +1804,11 @@ fn name_foreign_key_tables<'a>(
             Some(schema) => {
                 // Refuses main and temp, which name databases of the engine.
                 turso_pg_parser::schema_qualifier(schema).map_err(sql_parse_error)?;
-                conn.qualifier(schema)
-                    .ok_or_else(|| undefined_schema(schema))?
+                let namespace = conn
+                    .qualifier(schema)
+                    .ok_or_else(|| undefined_schema(schema))?;
+                check_schema_usage(conn, schema)?;
+                namespace
             }
             None => foreign_key_table_namespace(conn, name, created.as_ref())?,
         };
@@ -2381,6 +2384,11 @@ fn translation_error(conn: &Arc<Connection>, error: ParseError) -> LimboError {
             if let Err(missing_schema) = check_schema_exists(conn, schema) {
                 return missing_schema;
             }
+            // As in PostgreSQL, a role without USAGE on the schema learns
+            // that, not whether the schema has the type.
+            if let Err(denied) = check_schema_usage(conn, schema) {
+                return denied;
+            }
             if kind == "type" && !type_exists(conn, Some(schema), name) {
                 return sqlstate_error(
                     SQLSTATE_UNDEFINED_OBJECT,
@@ -2400,6 +2408,9 @@ fn translation_error(conn: &Arc<Connection>, error: ParseError) -> LimboError {
             if let Some(schema) = schema {
                 if let Err(missing_schema) = check_schema_exists(conn, schema) {
                     return missing_schema;
+                }
+                if let Err(denied) = check_schema_usage(conn, schema) {
+                    return denied;
                 }
             }
             let exists = if is_array {
@@ -2444,8 +2455,8 @@ fn prepare_set_transaction(
 }
 
 /// Checks that the current role may run a statement that the frontend runs
-/// itself, outside the privilege checks of core. Only a superuser may change
-/// schemas or read files, and a superuser owns every object.
+/// itself, outside the privilege checks of core. Only a superuser may create
+/// or drop schemas or read files. A function needs CREATE on its schema.
 fn check_frontend_privileges(conn: &Connection, stmt: &FrontendStmt) -> Result<()> {
     if conn.current_role_is_superuser() {
         return Ok(());
@@ -2474,13 +2485,10 @@ fn check_frontend_privileges(conn: &Connection, stmt: &FrontendStmt) -> Result<(
         FrontendStmt::DropSchema(stmt) => {
             PermissionDenied::owner(Action::Drop, Object::Schema(stmt.name.clone()))
         }
-        FrontendStmt::CreateFunction(stmt) => PermissionDenied::privilege(
-            Action::Create,
-            Object::Schema(sql_functions::creation_schema_name(
-                conn,
-                stmt.schema.as_deref(),
-            )?),
-        ),
+        FrontendStmt::CreateFunction(stmt) => {
+            let schema = sql_functions::creation_schema_name(conn, stmt.schema.as_deref())?;
+            return check_schema_privilege(conn, &schema, ast::Privilege::Create);
+        }
         // Who may drop a function is decided when the function is found.
         FrontendStmt::DropFunction(_) => return Ok(()),
         FrontendStmt::CopyFrom(stmt) => {
